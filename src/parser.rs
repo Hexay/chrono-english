@@ -7,7 +7,7 @@ use scanlex::{Scanner, Token};
 enum TimeKind {
     Formal,
     Informal,
-    AmPm(bool),
+    AmPm,
 }
 
 pub struct DateParser<'a> {
@@ -71,7 +71,7 @@ impl<'a> DateParser<'a> {
                     // the time parse looked ahead!
                     t = extra_token;
                 } else {
-                    t = self.scanner.next().or_err("invalid date string")?;
+                    t = self.scanner.get();
                 }
                 if t.finished() {
                     return Ok(DateTimeSpec::from_time(spec));
@@ -97,7 +97,7 @@ impl<'a> DateParser<'a> {
                 // unwrap ok here because 'day' is known time unit
                 return Ok(DateTimeSpec {
                     date: Some(DateSpec::skip(time_unit("day").unwrap(), skip)),
-                    time: None,
+                    time: tspec,
                 });
             } else if let Some(d) = Direction::from_name(&name) {
                 // maybe next or last?
@@ -203,7 +203,7 @@ impl<'a> DateParser<'a> {
                             (Some(DateSpec::skip(u, n)), tspec)
                         } else if name == "am" || name == "pm" {
                             // e.g. 10pm
-                            (None, self.parse_time(Some(n))?)
+                            (None, Some(DateParser::hour_time(&name, n)?))
                         } else {
                             return date_result("expected month or time unit");
                         }
@@ -352,17 +352,17 @@ impl<'a> DateParser<'a> {
             let kind = match next {
                 ':' => TimeKind::Formal,
                 '.' => TimeKind::Informal,
-                'a' => TimeKind::AmPm(false),
-                'p' => TimeKind::AmPm(true),
+                'a' => TimeKind::AmPm,
+                'p' => TimeKind::AmPm,
                 ch => return date_result(&format!("expected : or ., not {}", ch)),
             };
-            self.scanner.next(); // skip the peek (either ':','.' or "am","pm")
+            let token = self.scanner.get(); // the peek (either ':','.' or "am","pm")
 
             Ok(Some(match kind {
                 TimeKind::Formal => self.formal_time(hour)?,
                 TimeKind::Informal => self.informal_time(hour)?,
-                TimeKind::AmPm(is_pm) => {
-                    DateParser::hour_time(if is_pm { "pm" } else { "am" }, hour)?
+                TimeKind::AmPm => {
+                    DateParser::hour_time(&token.as_iden().unwrap_or_default(), hour)?
                 }
             }))
         } else {

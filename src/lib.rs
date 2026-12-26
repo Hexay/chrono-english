@@ -372,6 +372,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn time_alone_or_first() {
+        let base = parse_date_string("2018-03-21 11:00", Utc::now(), Dialect::Uk).unwrap();
+        for (text, expected) in [
+            ("10pm", "2018-03-21T22:00:00+00:00"),
+            ("10 pm", "2018-03-21T22:00:00+00:00"),
+            ("6:15 pm", "2018-03-21T18:15:00+00:00"),
+            ("22:30:15", "2018-03-21T22:30:15+00:00"),
+            ("10pm today", "2018-03-21T22:00:00+00:00"),
+            ("10pm tomorrow", "2018-03-22T22:00:00+00:00"),
+            ("10:30 friday", "2018-03-23T10:30:00+00:00"),
+        ] {
+            assert_eq!(
+                display(parse_date_string(text, base, Dialect::Uk)),
+                expected,
+                "{text}"
+            );
+        }
+        assert!(parse_date_string("5april", base, Dialect::Uk).is_err());
+    }
+
     fn get_err(r: DateResult<Interval>) -> String {
         r.err().unwrap().to_string()
     }
